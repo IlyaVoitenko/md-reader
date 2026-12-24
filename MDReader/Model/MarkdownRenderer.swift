@@ -62,7 +62,10 @@ enum MarkdownRenderer {
     /// Removes a leading YAML front matter block (`---` … `---`).
     /// Returns the remaining text and the number of lines that were removed.
     static func strippingFrontMatter(_ source: String) -> (body: String, removedLines: Int) {
-        var lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+        let normalized = source
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        var lines = normalized.split(separator: "\n", omittingEmptySubsequences: false)
         guard lines.count > 2, isFence(lines[0]) else { return (source, 0) }
         guard let end = lines.dropFirst().firstIndex(where: isFence) else { return (source, 0) }
         lines.removeSubrange(0...end)
@@ -70,7 +73,7 @@ enum MarkdownRenderer {
     }
 
     private static func isFence(_ line: Substring) -> Bool {
-        line.trimmingCharacters(in: .whitespaces) == "---"
+        line.trimmingCharacters(in: .whitespacesAndNewlines) == "---"
     }
 
     private static func outline(of document: Document, lineOffset: Int) -> [OutlineItem] {

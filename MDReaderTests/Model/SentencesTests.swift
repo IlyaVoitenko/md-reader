@@ -53,4 +53,16 @@ struct SentencesTests {
     @Test func worksInOtherLanguages() {
         #expect(Sentences.starts(in: "Привіт. Як справи?") == [0, 8])
     }
+
+    @Test func locationPastTheLastSentenceStaysAtTheLastStart() {
+        #expect(Sentences.start(containing: 999, in: text) == 23)
+    }
+
+    @Test func nextAfterTheMiddleOfTheLastSentenceHasNoNext() {
+        #expect(Sentences.start(after: 25, in: text) == nil)
+    }
+
+    @Test func punctuationOnlyTextUsesOneSentence() {
+        #expect(Sentences.starts(in: "...") == [0])
+    }
 }

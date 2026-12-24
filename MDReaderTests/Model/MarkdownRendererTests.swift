@@ -69,4 +69,28 @@ struct MarkdownRendererTests {
         """
         #expect(MarkdownRenderer.render(source).stats.words == 2)
     }
+
+    @Test func outlineKeepsHeadingLevelsAndInlineCode() {
+        let source = """
+        # Top
+        ### `Detail`
+        ## Final
+        """
+        let outline = MarkdownRenderer.outline(from: source)
+        #expect(outline.map(\.level) == [1, 3, 2])
+        #expect(outline.map(\.title) == ["Top", "Detail", "Final"])
+    }
+
+    @Test func frontMatterWorksWithWindowsLineEndings() {
+        let source = "---\r\n title: Notes\r\n---\r\n# Hello\r\nText"
+        let rendered = MarkdownRenderer.render(source)
+        #expect(rendered.outline == [OutlineItem(id: 0, level: 1, title: "Hello", line: 4)])
+        #expect(rendered.stats.words == 2)
+        #expect(!rendered.html.contains("title: Notes"))
+    }
+
+    @Test func blockQuoteHeadingIsIncludedInOutline() {
+        let outline = MarkdownRenderer.outline(from: "> # Quoted heading")
+        #expect(outline == [OutlineItem(id: 0, level: 1, title: "Quoted heading", line: 1)])
+    }
 }

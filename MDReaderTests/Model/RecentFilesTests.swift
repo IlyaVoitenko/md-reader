@@ -37,4 +37,17 @@ struct RecentFilesTests {
     @Test func samePathInDifferentCaseIsADifferentFile() {
         #expect(RecentFiles.list(adding: "/A.md", to: ["/a.md"]) == ["/A.md", "/a.md"])
     }
+
+    @Test func customLimitOfZeroReturnsNoFiles() {
+        #expect(RecentFiles.list(adding: "/a.md", to: ["/b.md"], limit: 0).isEmpty)
+    }
+
+    @Test func duplicateIsRemovedBeforeTheLimitIsApplied() {
+        let result = RecentFiles.list(
+            adding: "/c.md",
+            to: ["/a.md", "/b.md", "/c.md", "/d.md"],
+            limit: 3
+        )
+        #expect(result == ["/c.md", "/a.md", "/b.md"])
+    }
 }

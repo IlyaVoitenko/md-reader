@@ -61,6 +61,18 @@ struct HTMLRendererTests {
         #expect(html("**b** *i* ~~s~~") == "<p><strong>b</strong> <em>i</em> <del>s</del></p>\n")
     }
 
+    @Test func nestedInlineFormatting() {
+        #expect(html("***bold and italic***") == "<p><em><strong>bold and italic</strong></em></p>\n")
+    }
+
+    @Test func inlineCodeEscapesItsContents() {
+        #expect(html("`<&>\"`") == "<p><code>&lt;&amp;&gt;&quot;</code></p>\n")
+    }
+
+    @Test func softLineBreakKeepsTheSourceLineBreak() {
+        #expect(html("one\ntwo") == "<p>one\ntwo</p>\n")
+    }
+
     @Test func link() {
         #expect(html("[Guide](https://example.com)") == "<p><a href=\"https://example.com\">Guide</a></p>\n")
     }

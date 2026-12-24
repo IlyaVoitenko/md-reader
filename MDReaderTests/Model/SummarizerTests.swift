@@ -48,4 +48,15 @@ struct SummarizerTests {
         let text = paragraph(Summarizer.chunkLength * (Summarizer.maximumChunks + 4))
         #expect(Summarizer.split(text).count == Summarizer.maximumChunks)
     }
+
+    @Test func exactChunkLengthIsNotSplitAgain() {
+        let text = paragraph(Summarizer.chunkLength)
+        #expect(Summarizer.split(text) == [text])
+    }
+
+    @Test func paragraphAtTheBoundaryFormsItsOwnChunk() {
+        let first = paragraph(Summarizer.chunkLength)
+        let second = "second"
+        #expect(Summarizer.split(first + "\n\n" + second) == [first, second])
+    }
 }

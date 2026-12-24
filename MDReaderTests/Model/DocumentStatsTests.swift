@@ -32,4 +32,15 @@ struct DocumentStatsTests {
         #expect(stats.words == words)
         #expect(stats.readingMinutes == minutes)
     }
+
+    @Test func emojiCharactersCountWithoutBecomingWords() {
+        let stats = MarkdownRenderer.stats(for: "Hello 👋")
+        #expect(stats.words == 1)
+        #expect(stats.characters == 7)
+    }
+
+    @Test func whitespaceDoesNotChangeTheCharacterCount() {
+        let text = "one\n\ntwo"
+        #expect(MarkdownRenderer.stats(for: text).characters == text.count)
+    }
 }
