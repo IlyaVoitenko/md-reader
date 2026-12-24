@@ -2,6 +2,8 @@ import Foundation
 import Testing
 @testable import MDReader
 
+/// Two of these tests write the same preference, so they run one at a time.
+@Suite(.serialized)
 struct ViewModeTests {
     @Test func readShowsOnlyThePreview() {
         #expect(!ViewMode.read.showsEditor)

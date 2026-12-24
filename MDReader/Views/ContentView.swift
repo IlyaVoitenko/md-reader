@@ -12,6 +12,7 @@ struct ContentView: View {
     @AppStorage("readerTextSize") private var textSize = ReaderStyle.defaultSize
     @AppStorage("readerGradientLine") private var usesGradientLine = true
     @AppStorage("readerGlassBackground") private var usesGlassBackground = false
+    @AppStorage("readerGlassTransparency") private var glassTransparency = PageBackground.defaultTransparency
     @AppStorage(SpeechController.keepAwakeKey) private var keepsAwake = true
 
     @State private var mode: ViewMode
@@ -50,7 +51,7 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 190, ideal: 240, max: 360)
         } detail: {
             content
-                .background { PageBackground(palette: style.palette, isGlass: usesGlassBackground) }
+                .background { PageBackground(palette: style.palette, isGlass: usesGlassBackground, transparency: glassTransparency) }
         }
         .frame(minWidth: 720, minHeight: 440)
         .navigationSubtitle(subtitle)
@@ -181,6 +182,7 @@ struct ContentView: View {
                     size: $textSize,
                     usesGradientLine: $usesGradientLine,
                     usesGlassBackground: $usesGlassBackground,
+                    glassTransparency: $glassTransparency,
                     keepsAwake: $keepsAwake,
                     palette: style.palette
                 )

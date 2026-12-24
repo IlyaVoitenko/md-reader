@@ -6,11 +6,11 @@ A small native macOS app for reading and editing Markdown files. It opens `.md` 
 
 - **Three modes**: Read, Split (editor and live preview side by side) and Edit. Switch with `⌘1`, `⌘2`, `⌘3`.
 - **Book-like reading view**: serif type in a narrow column, heading levels hung in the margin, a reading-progress line along the top.
-- **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto to follow the system, serif, sans or mono type, text size, a solid or Liquid Glass page background, and a gradient or plain line under the word being read aloud.
+- **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto to follow the system, serif, sans or mono type, text size, a solid or Liquid Glass page background with adjustable transparency, and a gradient or plain line under the word being read aloud.
 - **GitHub-flavored Markdown**: tables, task lists, strikethrough and fenced code blocks with basic syntax coloring. YAML front matter is hidden in the preview.
 - **Read aloud**: the system voice reads the document from where you are. The paragraph being read is marked and a thin line follows the current word; pause, step back or forward a sentence, change speed. The Mac stays awake while it reads; this can be turned off in the reading settings.
 - **Summarize**: a short summary made on-device with Apple Intelligence (macOS 26 or later, Apple Intelligence turned on).
-- **Sidebar**: the document's headings with the current section marked, or the other Markdown files in the same folder. Files open as tabs.
+- **Sidebar**: the document's headings with the current section marked, the other Markdown files in the same folder, or the documents you opened lately. Files open as tabs.
 - **Find** `⌘F` in the reading view and in the editor.
 - **Print** `⌘P` and **Export as PDF** `⇧⌘E`, paginated, black on white whatever the theme.
 - **Editor with Markdown coloring**: bold `⌘B`, italic `⌘I`, inline code `⌘E`, strikethrough `⇧⌘X`, link `⌘K`, undo, autosave.
@@ -53,13 +53,14 @@ MDReader/
     ReaderStyle.swift         Themes, typefaces, text size
     ViewMode.swift            Read / Split / Edit
     SpeechController.swift    Read aloud
+    RecentFiles.swift         Recently opened documents
     Sentences.swift           Sentence boundaries for stepping
     Summarizer.swift          Apple Intelligence summaries
   Views/
     ContentView.swift         Window layout and toolbar
     EditorView.swift          Text editor, syntax coloring, formatting actions
     PreviewView.swift         Rendered preview
-    SidebarView.swift         Headings and folder files
+    SidebarView.swift         Headings, folder files, recent files
     FloatingBars.swift        Find bar and read-aloud controls
     SummaryPopover.swift      Summary
     AppearancePopover.swift   Reading settings
@@ -91,6 +92,7 @@ MDReaderTests/Model/
   ReaderStyleTests.swift        Themes, palettes, CSS variables
   SummarizerTests.swift         Splitting long text into parts
   SentencesTests.swift          Sentence starts for stepping in read aloud
+  RecentFilesTests.swift        Order and length of the recent list
   MarkdownDocumentTests.swift   Text encodings, file types
   ViewModeTests.swift           Read, Split, Edit
 ```

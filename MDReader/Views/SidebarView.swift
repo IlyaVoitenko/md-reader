@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Sidebar with two lists: the document's headings, and the other Markdown
-/// files in the same folder.
+/// Sidebar with three lists: the document's headings, the other Markdown
+/// files in the same folder, and the documents opened lately.
 struct SidebarView: View {
     let outline: [OutlineItem]
     let activeHeading: OutlineItem.ID?
@@ -11,17 +11,21 @@ struct SidebarView: View {
     let onSelect: (OutlineItem) -> Void
 
     private enum Tab: String {
-        case outline, files
+        case outline, files, recent
     }
 
     @AppStorage("sidebarTab") private var tab: Tab = .outline
     @State private var files: [URL] = []
+    @State private var recents = RecentFiles.shared
+    /// A recent file that was clicked but is no longer where it was.
+    @State private var missingFile: URL?
 
     var body: some View {
         VStack(spacing: 0) {
             Picker("Sidebar", selection: $tab) {
                 Label("Outline", systemImage: "list.bullet.indent").tag(Tab.outline)
                 Label("Folder", systemImage: "folder").tag(Tab.files)
+                Label("Recent", systemImage: "clock").tag(Tab.recent)
             }
             .pickerStyle(.segmented)
             .labelStyle(.iconOnly)
@@ -32,9 +36,23 @@ struct SidebarView: View {
             switch tab {
             case .outline: outlineList
             case .files: fileList
+            case .recent: recentList
             }
         }
-        .task(id: fileURL) { files = Self.markdownFiles(nextTo: fileURL) }
+        .task(id: fileURL) {
+            files = Self.markdownFiles(nextTo: fileURL)
+            if let fileURL { recents.note(fileURL) }
+        }
+        .alert(
+            "“\(missingFile?.lastPathComponent ?? "")” can’t be found",
+            isPresented: Binding(get: { missingFile != nil }, set: { if !$0 { missingFile = nil } }),
+            presenting: missingFile
+        ) { file in
+            Button("Remove from Recent") { recents.remove(file) }
+            Button("Keep", role: .cancel) {}
+        } message: { file in
+            Text("It was in “\(file.deletingLastPathComponent().path)”. It may have been moved, renamed or deleted.")
+        }
     }
 
     // MARK: Outline
@@ -100,6 +118,52 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.plain)
                 .help(file.lastPathComponent)
+            }
+            .listStyle(.sidebar)
+        }
+    }
+
+    // MARK: Recent
+
+    @ViewBuilder
+    private var recentList: some View {
+        if recents.urls.isEmpty {
+            ContentUnavailableView(
+                "No Recent Files",
+                systemImage: "clock",
+                description: Text("Documents you open appear here.")
+            )
+        } else {
+            List(recents.urls, id: \.self) { file in
+                let isCurrent = file.standardizedFileURL == fileURL?.standardizedFileURL
+                Button {
+                    guard !isCurrent else { return }
+                    if FileManager.default.fileExists(atPath: file.path) {
+                        NSDocumentController.shared.openDocument(withContentsOf: file, display: true) { _, _, _ in }
+                    } else {
+                        missingFile = file
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(file.deletingPathExtension().lastPathComponent)
+                            .fontWeight(isCurrent ? .semibold : .regular)
+                            .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                            .truncationMode(.middle)
+                        Text(file.deletingLastPathComponent().lastPathComponent)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .truncationMode(.head)
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(file.path)
+                .contextMenu {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                    Button("Remove from Recent") { recents.remove(file) }
+                }
             }
             .listStyle(.sidebar)
         }

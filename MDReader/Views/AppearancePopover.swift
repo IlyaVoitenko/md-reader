@@ -7,6 +7,7 @@ struct AppearancePopover: View {
     @Binding var size: Double
     @Binding var usesGradientLine: Bool
     @Binding var usesGlassBackground: Bool
+    @Binding var glassTransparency: Double
     @Binding var keepsAwake: Bool
     /// Colors of the theme in use, for the line previews.
     let palette: Palette
@@ -65,6 +66,18 @@ struct AppearancePopover: View {
                     ) {
                         usesGlassBackground = true
                     }
+                }
+                if usesGlassBackground {
+                    HStack(spacing: 10) {
+                        Image(systemName: "circle.fill")
+                        Slider(value: $glassTransparency, in: 0...1) {
+                            Text("Glass Transparency")
+                        }
+                        .labelsHidden()
+                        Image(systemName: "circle.dotted")
+                    }
+                    .foregroundStyle(.secondary)
+                    .help("How see-through the glass is")
                 }
             }
 

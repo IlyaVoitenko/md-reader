@@ -6,10 +6,17 @@ import SwiftUI
 struct PageBackground: View {
     let palette: Palette
     let isGlass: Bool
+    /// How see-through the glass is, 0...1.
+    var transparency = PageBackground.defaultTransparency
 
-    /// How much of the theme color covers the glass. Enough to keep the
-    /// text readable over a busy wallpaper.
-    static let tintOpacity = 0.58
+    static let defaultTransparency = 0.5
+
+    /// How much of the theme color covers the glass. Even the clearest
+    /// glass keeps enough of it for text to stay readable over a busy
+    /// wallpaper.
+    static func tintOpacity(for transparency: Double) -> Double {
+        0.9 - 0.6 * min(max(transparency, 0), 1)
+    }
 
     @State private var isFullScreen = false
     @State private var wallpaper: NSImage?
@@ -22,7 +29,7 @@ struct PageBackground: View {
                 } else {
                     BehindWindowBlur()
                 }
-                Color(hex: palette.background).opacity(Self.tintOpacity)
+                Color(hex: palette.background).opacity(Self.tintOpacity(for: transparency))
             }
             .background {
                 WindowObserver(isFullScreen: $isFullScreen, wallpaper: $wallpaper)

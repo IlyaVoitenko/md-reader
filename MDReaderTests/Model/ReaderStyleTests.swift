@@ -113,3 +113,20 @@ struct ReaderStyleTests {
         #expect(color.blueComponent == 0)
     }
 }
+
+/// How strongly the theme color covers the Liquid Glass background.
+struct PageBackgroundTests {
+    @Test func clearerGlassHasLessTint() {
+        #expect(PageBackground.tintOpacity(for: 1) < PageBackground.tintOpacity(for: 0))
+    }
+
+    @Test func tintStaysReadableAtBothEnds() {
+        #expect(abs(PageBackground.tintOpacity(for: 0) - 0.9) < 0.0001)
+        #expect(abs(PageBackground.tintOpacity(for: 1) - 0.3) < 0.0001)
+    }
+
+    @Test func valuesOutsideTheRangeAreClamped() {
+        #expect(PageBackground.tintOpacity(for: -3) == PageBackground.tintOpacity(for: 0))
+        #expect(PageBackground.tintOpacity(for: 7) == PageBackground.tintOpacity(for: 1))
+    }
+}
