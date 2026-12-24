@@ -225,14 +225,17 @@ final class PreviewController {
 
     /// Numbers the paragraphs and headings that can be read aloud. Returns
     /// their text and the index of the first one currently on screen.
-    func prepareSpeech() async -> (blocks: [String], start: Int)? {
+    ///
+    /// `resume` is the block reading stopped in last time; `resumeVisible`
+    /// says whether that block is still on screen.
+    func prepareSpeech(resume: Int?) async -> (blocks: [String], start: Int, resumeVisible: Bool)? {
         guard
-            let result = await call(PreviewPage.prepareSpeechScript) as? [String: Any],
+            let result = await call(PreviewPage.prepareSpeechScript, ["resume": resume ?? -1]) as? [String: Any],
             let blocks = result["texts"] as? [String],
             let start = result["start"] as? Int,
             !blocks.isEmpty
         else { return nil }
-        return (blocks, start)
+        return (blocks, start, result["resumeVisible"] as? Bool ?? false)
     }
 
     /// Marks the block being read and, within it, the word being spoken.
@@ -364,7 +367,9 @@ enum PreviewPage {
         document.querySelectorAll('[data-speak]').forEach((block) => block.removeAttribute('data-speak'));
         blocks.forEach((block, index) => { block.dataset.speak = index; });
         const start = blocks.findIndex((block) => block.getBoundingClientRect().bottom > 72);
-        return { texts: blocks.map((block) => block.textContent), start: Math.max(0, start) };
+        const rect = blocks[resume]?.getBoundingClientRect();
+        const resumeVisible = Boolean(rect) && rect.bottom > 0 && rect.top < innerHeight;
+        return { texts: blocks.map((block) => block.textContent), start: Math.max(0, start), resumeVisible };
         """
 
     static let markSpeechScript = """

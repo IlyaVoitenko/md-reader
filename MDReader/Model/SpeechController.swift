@@ -19,7 +19,7 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     var speed: Double = 1 {
         didSet {
             guard speed != oldValue, state == .speaking else { return }
-            speak(at: index)
+            speak(at: index, from: wordLocation)
         }
     }
 
@@ -27,6 +27,13 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     @ObservationIgnored private var blocks: [String] = []
     @ObservationIgnored private var index = 0
     @ObservationIgnored private var currentUtterance: ObjectIdentifier?
+    /// Where the current utterance starts within its block, in UTF-16 units.
+    /// Not zero when reading picked up in the middle of a paragraph.
+    @ObservationIgnored private var utteranceOffset = 0
+    /// Start of the word being spoken, within its block.
+    @ObservationIgnored private var wordLocation = 0
+    /// Where reading was stopped, so the next start picks up from there.
+    @ObservationIgnored private var resumePoint: (index: Int, text: String, location: Int)?
     @ObservationIgnored private var voice: AVSpeechSynthesisVoice?
     @ObservationIgnored private weak var preview: PreviewController?
 
@@ -37,14 +44,22 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
 
     var isActive: Bool { state != .idle }
 
-    /// Starts reading from the first paragraph visible in the preview.
+    /// Starts reading. Picks up at the word reading was stopped on while
+    /// that paragraph is still on screen and unchanged; otherwise starts
+    /// from the first paragraph visible in the preview.
     func start(in preview: PreviewController) async {
-        guard let prepared = await preview.prepareSpeech() else { return }
+        guard let prepared = await preview.prepareSpeech(resume: resumePoint?.index) else { return }
         self.preview = preview
         preview.onContentReplaced = { [weak self] in self?.stop() }
         blocks = prepared.blocks
         voice = Self.bestVoice(for: prepared.blocks)
-        speak(at: prepared.start)
+
+        if let point = resumePoint, prepared.resumeVisible,
+           blocks.indices.contains(point.index), blocks[point.index] == point.text {
+            speak(at: point.index, from: point.location)
+        } else {
+            speak(at: prepared.start)
+        }
     }
 
     func togglePause() {
@@ -71,23 +86,32 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func stop() {
+        if isActive, blocks.indices.contains(index) {
+            resumePoint = (index, blocks[index], wordLocation)
+        }
         currentUtterance = nil
         synthesizer.stopSpeaking(at: .immediate)
         state = .idle
         preview?.clearSpeech()
     }
 
-    private func speak(at newIndex: Int) {
+    /// Reads the block at `newIndex`, starting `location` UTF-16 units in.
+    private func speak(at newIndex: Int, from location: Int = 0) {
         guard blocks.indices.contains(newIndex) else {
+            // The document was read to the end: nothing to pick up later.
             stop()
+            resumePoint = nil
             return
         }
         index = newIndex
+        let text = blocks[newIndex] as NSString
+        utteranceOffset = location < text.length ? max(0, location) : 0
+        wordLocation = utteranceOffset
         // Forget the old utterance first so its cancellation is ignored.
         currentUtterance = nil
         synthesizer.stopSpeaking(at: .immediate)
 
-        let utterance = AVSpeechUtterance(string: blocks[newIndex])
+        let utterance = AVSpeechUtterance(string: text.substring(from: utteranceOffset))
         utterance.voice = voice
         utterance.rate = Self.rate(for: speed)
         utterance.postUtteranceDelay = 0.12
@@ -132,7 +156,9 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
         let id = ObjectIdentifier(utterance)
         Task { @MainActor in
             guard id == self.currentUtterance else { return }
-            self.preview?.markSpeech(block: self.index, word: characterRange, scroll: false)
+            let word = NSRange(location: characterRange.location + self.utteranceOffset, length: characterRange.length)
+            self.wordLocation = word.location
+            self.preview?.markSpeech(block: self.index, word: word, scroll: false)
         }
     }
 
