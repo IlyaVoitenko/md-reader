@@ -1,9 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// Plain-text Markdown editor backed by `NSTextView`.
+/// Plain-text Markdown editor backed by `NSTextView`, with light syntax
+/// coloring and a centered column of text.
 struct EditorView: NSViewRepresentable {
     @Binding var text: String
+    let style: ReaderStyle
     let controller: EditorController
 
     func makeCoordinator() -> Coordinator {
@@ -11,12 +13,13 @@ struct EditorView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
+        let scrollView = MarkdownTextView.scrollableTextView()
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
 
         guard let textView = scrollView.documentView as? NSTextView else { return scrollView }
         textView.delegate = context.coordinator
+        textView.textStorage?.delegate = context.coordinator
         textView.isRichText = false
         textView.allowsUndo = true
         textView.usesFindBar = true
@@ -25,19 +28,9 @@ struct EditorView: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticLinkDetectionEnabled = false
-        textView.textContainerInset = NSSize(width: 24, height: 22)
-        textView.backgroundColor = .textBackgroundColor
+        textView.textContainerInset = NSSize(width: MarkdownTextView.minimumInset, height: 28)
 
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 5
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 14, weight: .regular),
-            .foregroundColor: NSColor.textColor,
-            .paragraphStyle: paragraph,
-        ]
-        textView.font = attributes[.font] as? NSFont
-        textView.defaultParagraphStyle = paragraph
-        textView.typingAttributes = attributes
+        context.coordinator.apply(style, to: textView)
         textView.string = text
 
         controller.textView = textView
@@ -49,6 +42,10 @@ struct EditorView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView else { return }
         controller.textView = textView
 
+        if context.coordinator.highlighter.style != style {
+            context.coordinator.apply(style, to: textView)
+        }
+
         // Only push text in when it changed outside the text view (undo, revert).
         if textView.string != text {
             let selection = textView.selectedRange()
@@ -58,18 +55,153 @@ struct EditorView: NSViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, NSTextViewDelegate {
+    final class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
         var parent: EditorView
+        var highlighter: MarkdownHighlighter
 
         init(_ parent: EditorView) {
             self.parent = parent
+            self.highlighter = MarkdownHighlighter(style: parent.style)
+        }
+
+        func apply(_ style: ReaderStyle, to textView: NSTextView) {
+            highlighter = MarkdownHighlighter(style: style)
+            textView.backgroundColor = NSColor(hex: style.palette.background)
+            textView.insertionPointColor = NSColor(hex: style.palette.accent)
+            textView.selectedTextAttributes = [
+                .backgroundColor: NSColor(hex: style.palette.highlight),
+                .foregroundColor: NSColor(hex: style.palette.text),
+            ]
+            textView.typingAttributes = highlighter.baseAttributes
+            if let storage = textView.textStorage {
+                storage.beginEditing()
+                highlighter.highlight(storage)
+                storage.endEditing()
+            }
         }
 
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             parent.text = textView.string
         }
+
+        func textStorage(
+            _ textStorage: NSTextStorage,
+            didProcessEditing editedMask: NSTextStorageEditActions,
+            range editedRange: NSRange,
+            changeInLength delta: Int
+        ) {
+            guard editedMask.contains(.editedCharacters) else { return }
+            highlighter.highlight(textStorage)
+        }
     }
+}
+
+/// Text view that keeps its text in a centered column on wide windows.
+final class MarkdownTextView: NSTextView {
+    static let minimumInset: CGFloat = 32
+    static let maximumContentWidth: CGFloat = 760
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        let inset = max(Self.minimumInset, ((newSize.width - Self.maximumContentWidth) / 2).rounded())
+        if abs(textContainerInset.width - inset) >= 1 {
+            textContainerInset = NSSize(width: inset, height: textContainerInset.height)
+        }
+    }
+}
+
+/// Colors Markdown syntax in the editor: headings, emphasis, code, links,
+/// quotes and list markers.
+struct MarkdownHighlighter {
+    let style: ReaderStyle
+
+    private let font: NSFont
+    private let boldFont: NSFont
+    private let italicFont: NSFont
+    private let text: NSColor
+    private let secondary: NSColor
+    private let accent: NSColor
+    private let code: NSColor
+
+    /// Documents longer than this are left uncolored to keep typing fast.
+    static let limit = 300_000
+
+    init(style: ReaderStyle) {
+        self.style = style
+        let size = max(12, style.size - 4)
+        font = .monospacedSystemFont(ofSize: size, weight: .regular)
+        boldFont = .monospacedSystemFont(ofSize: size, weight: .bold)
+        italicFont = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+        text = NSColor(hex: style.palette.text)
+        secondary = NSColor(hex: style.palette.secondary)
+        accent = NSColor(hex: style.palette.accent)
+        code = NSColor(hex: style.palette.code)
+    }
+
+    var baseAttributes: [NSAttributedString.Key: Any] {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 6
+        return [.font: font, .foregroundColor: text, .paragraphStyle: paragraph]
+    }
+
+    func highlight(_ storage: NSTextStorage) {
+        let full = NSRange(location: 0, length: storage.length)
+        storage.setAttributes(baseAttributes, range: full)
+        guard storage.length <= Self.limit else { return }
+        let string = storage.string
+
+        Self.heading.enumerateMatches(in: string, range: full) { match, _, _ in
+            guard let match else { return }
+            storage.addAttribute(.font, value: boldFont, range: match.range)
+            storage.addAttribute(.foregroundColor, value: accent, range: match.range(at: 1))
+        }
+        Self.quote.enumerateMatches(in: string, range: full) { match, _, _ in
+            guard let match else { return }
+            storage.addAttribute(.foregroundColor, value: secondary, range: match.range)
+        }
+        Self.listMarker.enumerateMatches(in: string, range: full) { match, _, _ in
+            guard let match else { return }
+            storage.addAttribute(.foregroundColor, value: accent, range: match.range(at: 1))
+        }
+        Self.bold.enumerateMatches(in: string, range: full) { match, _, _ in
+            guard let match else { return }
+            storage.addAttribute(.font, value: boldFont, range: match.range)
+        }
+        Self.italic.enumerateMatches(in: string, range: full) { match, _, _ in
+            guard let match else { return }
+            storage.addAttribute(.font, value: italicFont, range: match.range)
+        }
+        Self.link.enumerateMatches(in: string, range: full) { match, _, _ in
+            guard let match else { return }
+            storage.addAttribute(.foregroundColor, value: accent, range: match.range(at: 1))
+            storage.addAttribute(.foregroundColor, value: secondary, range: match.range(at: 2))
+        }
+        Self.inlineCode.enumerateMatches(in: string, range: full) { match, _, _ in
+            guard let match else { return }
+            storage.addAttribute(.foregroundColor, value: code, range: match.range)
+        }
+        // Fenced blocks last: nothing inside them is Markdown.
+        Self.fence.enumerateMatches(in: string, range: full) { match, _, _ in
+            guard let match else { return }
+            storage.addAttribute(.font, value: font, range: match.range)
+            storage.addAttribute(.foregroundColor, value: code, range: match.range)
+        }
+    }
+
+    private static func regex(_ pattern: String) -> NSRegularExpression {
+        // The patterns are constants, so a failure here is a programming error.
+        try! NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines])
+    }
+
+    private static let heading = regex(#"^(#{1,6})[ \t]+.*$"#)
+    private static let quote = regex(#"^[ \t]*>.*$"#)
+    private static let listMarker = regex(#"^[ \t]*([-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?"#)
+    private static let bold = regex(#"(\*\*|__)(?=\S)[^\n]+?(?<=\S)\1"#)
+    private static let italic = regex(#"(?<![*\w\\])\*(?=[^\s*])[^*\n]+?(?<=[^\s*])\*(?!\*)"#)
+    private static let link = regex(#"!?\[([^\]\n]*)\](\([^)\n]*\))"#)
+    private static let inlineCode = regex(#"`[^`\n]+`"#)
+    private static let fence = regex(#"^[ \t]*(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$"#)
 }
 
 /// Lets toolbar buttons and menu commands act on the editor's text view.
@@ -88,9 +220,7 @@ final class EditorController {
         let range = textView.selectedRange()
         let selected = (textView.string as NSString).substring(with: range)
         let title = selected.isEmpty ? "link text" : selected
-        let replacement = "[\(title)](url)"
-        guard textView.shouldChangeText(in: range, replacementString: replacement) else { return }
-        textView.insertText(replacement, replacementRange: range)
+        textView.insertText("[\(title)](url)", replacementRange: range)
         let urlLocation = range.location + (title as NSString).length + 3
         textView.setSelectedRange(NSRange(location: urlLocation, length: 3))
         textView.window?.makeFirstResponder(textView)

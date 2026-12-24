@@ -33,7 +33,7 @@ enum MarkdownRenderer {
         let (body, lineOffset) = strippingFrontMatter(source)
         let document = Document(parsing: body)
         return RenderedDocument(
-            html: HTMLFormatter.format(document),
+            html: HTMLRenderer.render(document),
             outline: outline(of: document, lineOffset: lineOffset),
             stats: stats(for: body)
         )

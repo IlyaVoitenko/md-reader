@@ -7,6 +7,7 @@ import WebKit
 struct PreviewView: NSViewRepresentable {
     let html: String
     let fileURL: URL?
+    let style: ReaderStyle
     let controller: PreviewController
 
     func makeCoordinator() -> Coordinator {
@@ -31,7 +32,7 @@ struct PreviewView: NSViewRepresentable {
 
     func updateNSView(_ webView: WKWebView, context: Context) {
         controller.webView = webView
-        context.coordinator.show(html: html, fileURL: fileURL)
+        context.coordinator.show(html: html, fileURL: fileURL, style: style)
     }
 
     @MainActor
@@ -41,9 +42,12 @@ struct PreviewView: NSViewRepresentable {
         private var isLoaded = false
         private var shownHTML: String?
         private var pendingHTML = ""
+        private var style: ReaderStyle?
 
-        func show(html: String, fileURL: URL?) {
+        func show(html: String, fileURL: URL?, style: ReaderStyle) {
             pendingHTML = html
+            let styleChanged = style != self.style
+            self.style = style
             let base = LocalImageSchemeHandler.baseURL(forDocumentAt: fileURL)
             if base != baseURL || webView?.url == nil {
                 // First load, or the file moved: reload the page shell so
@@ -51,8 +55,16 @@ struct PreviewView: NSViewRepresentable {
                 baseURL = base
                 isLoaded = false
                 shownHTML = nil
-                webView?.loadHTMLString(PreviewPage.shell, baseURL: base)
+                webView?.loadHTMLString(PreviewPage.shell(style: style), baseURL: base)
             } else if isLoaded {
+                if styleChanged {
+                    webView?.callAsyncJavaScript(
+                        PreviewPage.styleScript,
+                        arguments: ["variables": style.cssVariables],
+                        in: nil,
+                        in: .page
+                    )
+                }
                 applyPending()
             }
         }
@@ -135,13 +147,19 @@ final class PreviewController {
 }
 
 enum PreviewPage {
-    /// The empty page the rendered Markdown is injected into.
-    static let shell: String = {
-        let css = Bundle.main.url(forResource: "preview", withExtension: "css")
-            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    private static let css: String = Bundle.main.url(forResource: "preview", withExtension: "css")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+
+    /// The empty page the rendered Markdown is injected into. The style is
+    /// baked in so the first paint already has the right colors.
+    static func shell(style: ReaderStyle) -> String {
+        let variables = style.cssVariables
+            .map { "\($0.key): \($0.value)" }
+            .sorted()
+            .joined(separator: "; ")
         return """
         <!doctype html>
-        <html>
+        <html style='\(variables)'>
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -150,34 +168,59 @@ enum PreviewPage {
         <body><article id="content" class="markdown"></article></body>
         </html>
         """
-    }()
+    }
 
-    /// Swaps in new HTML, then gives headings GitHub-style ids (for `#anchor`
-    /// links) and an index (for the outline).
-    static let updateScript = """
+    /// Applies a new theme, typeface or text size to the loaded page.
+    static let styleScript = """
+        for (const [name, value] of Object.entries(variables)) {
+            document.documentElement.style.setProperty(name, value);
+        }
+        """
+
+    /// Swaps in new HTML, then colors the code blocks that name a language.
+    static let updateScript = #"""
+        const KEYWORDS = new Set((
+            'abstract as async await break case catch class const continue def default defer do elif else ' +
+            'enum export extends extension false final finally fn for from func function guard if implements ' +
+            'import in init interface internal is let match mut new nil null None override package private ' +
+            'protocol pub public return self static struct super switch this throw throws true True False try ' +
+            'type typealias typeof use var void where while with yield'
+        ).split(' '));
+        const HASH_COMMENTS = new Set([
+            'python', 'py', 'ruby', 'rb', 'sh', 'bash', 'zsh', 'shell', 'yaml', 'yml', 'toml', 'r', 'perl',
+            'makefile', 'dockerfile',
+        ]);
+        const PLAIN = new Set(['text', 'txt', 'plain', 'markdown', 'md', 'html', 'xml', 'css', 'diff']);
+
+        function paint(code, lang) {
+            const pattern = HASH_COMMENTS.has(lang)
+                ? /(#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\b(\d[\d_]*(?:\.\d+)?)\b|\b([A-Za-z_]\w*)\b/g
+                : /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\b(\d[\d_]*(?:\.\d+)?)\b|\b([A-Za-z_]\w*)\b/g;
+            const text = code.textContent;
+            const pieces = document.createDocumentFragment();
+            let last = 0;
+            for (const match of text.matchAll(pattern)) {
+                const kind = match[1] ? 'c' : match[2] ? 's' : match[3] ? 'n'
+                    : KEYWORDS.has(match[4]) ? 'k' : /^[A-Z]/.test(match[4]) ? 't' : null;
+                if (!kind) continue;
+                pieces.append(text.slice(last, match.index));
+                const span = document.createElement('span');
+                span.className = 'tok-' + kind;
+                span.textContent = match[0];
+                pieces.append(span);
+                last = match.index + match[0].length;
+            }
+            pieces.append(text.slice(last));
+            code.replaceChildren(pieces);
+        }
+
         const root = document.getElementById('content');
         root.innerHTML = html;
-        const seen = new Map();
-        root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach((heading, index) => {
-            heading.dataset.index = index;
-            let slug = heading.textContent.trim().toLowerCase()
-                .replace(/[^\\p{L}\\p{N}\\s_-]/gu, '').replace(/\\s+/g, '-');
-            const count = seen.get(slug) ?? 0;
-            seen.set(slug, count + 1);
-            heading.id = count === 0 ? slug : `${slug}-${count}`;
+        root.querySelectorAll('pre[data-lang] > code').forEach((code) => {
+            const lang = code.parentElement.dataset.lang;
+            if (!PLAIN.has(lang) && code.textContent.length < 200000) paint(code, lang);
         });
-        root.querySelectorAll('input[type=checkbox]').forEach((box) => {
-            box.disabled = true;
-            box.closest('li')?.classList.add('task');
-        });
-        root.querySelectorAll('table').forEach((table) => {
-            if (table.parentElement.className === 'table-wrap') return;
-            const wrap = document.createElement('div');
-            wrap.className = 'table-wrap';
-            table.replaceWith(wrap);
-            wrap.appendChild(table);
-        });
-        """
+        """#
 }
 
 /// Serves images that sit next to the Markdown file. A web view cannot read

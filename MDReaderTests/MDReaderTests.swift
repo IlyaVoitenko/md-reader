@@ -6,7 +6,7 @@ import Testing
 struct MarkdownRendererTests {
     @Test func rendersHeading() {
         let rendered = MarkdownRenderer.render("# Hello")
-        #expect(rendered.html.contains("<h1>Hello</h1>"))
+        #expect(rendered.html.contains(">Hello</h1>"))
         #expect(rendered.outline.map(\.title) == ["Hello"])
     }
 }

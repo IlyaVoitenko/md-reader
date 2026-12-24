@@ -1,22 +1,19 @@
+/* Colors, typeface and size arrive as custom properties from ReaderStyle. */
 :root {
-    color-scheme: light dark;
-    --text: #1d1d1f;
-    --secondary: #6e6e73;
-    --accent: #0066cc;
-    --rule: rgba(0, 0, 0, 0.1);
-    --fill: rgba(0, 0, 0, 0.045);
-    --fill-strong: rgba(0, 0, 0, 0.07);
-}
+    --bg: #ffffff;
+    --text: #1c1c1e;
+    --secondary: #6c6c74;
+    --accent: #2b4de0;
+    --highlight: #ffe873;
+    --code: #1a7f5a;
+    --font: ui-serif, "New York", Georgia, serif;
+    --size: 18px;
+    --leading: 1.7;
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --text: #f5f5f7;
-        --secondary: #a1a1a6;
-        --accent: #2997ff;
-        --rule: rgba(255, 255, 255, 0.14);
-        --fill: rgba(255, 255, 255, 0.07);
-        --fill-strong: rgba(255, 255, 255, 0.11);
-    }
+    --rule: color-mix(in srgb, var(--text) 14%, transparent);
+    --fill: color-mix(in srgb, var(--text) 5%, transparent);
+    --ui: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 * {
@@ -30,124 +27,250 @@ html {
 
 body {
     margin: 0;
-    padding: 44px 40px 96px;
+    padding: 56px 72px 140px;
     background: transparent;
     color: var(--text);
-    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
-    letter-spacing: -0.003em;
+    font: var(--size) / var(--leading) var(--font);
+    font-optical-sizing: auto;
     overflow-wrap: break-word;
 }
 
+/* Reading progress: a hairline along the top edge that fills as you scroll. */
+@supports (animation-timeline: scroll()) {
+    body::before {
+        content: "";
+        position: fixed;
+        inset: 0 0 auto 0;
+        height: 2px;
+        background: var(--accent);
+        transform-origin: 0 50%;
+        transform: scaleX(0);
+        animation: progress linear both;
+        animation-timeline: scroll(root);
+        z-index: 1;
+    }
+
+    @keyframes progress {
+        to { transform: scaleX(1); }
+    }
+}
+
 .markdown {
-    max-width: 720px;
+    max-width: 36em;
     margin: 0 auto;
 }
 
 .markdown:empty::before {
-    content: "Nothing to preview yet";
+    content: "Nothing to read yet. Switch to Edit and start writing.";
     display: block;
-    padding-top: 22vh;
+    padding-top: 24vh;
     text-align: center;
     color: var(--secondary);
+    font-family: var(--ui);
+    font-size: 15px;
 }
 
 .markdown > :first-child {
     margin-top: 0;
 }
 
+/* Headings */
+
 h1, h2, h3, h4, h5, h6 {
-    margin: 1.9em 0 0.55em;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+    position: relative;
+    margin: 2.1em 0 0.6em;
     font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-    scroll-margin-top: 20px;
+    line-height: 1.18;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+    scroll-margin-top: 24px;
 }
 
-h1 { font-size: 2.1em; letter-spacing: -0.028em; }
-h2 { font-size: 1.55em; }
-h3 { font-size: 1.25em; }
+h1 {
+    margin-bottom: 0.5em;
+    font-size: 2.5em;
+    line-height: 1.08;
+    letter-spacing: -0.022em;
+}
+
+h2 { font-size: 1.6em; }
+h3 { font-size: 1.24em; }
 h4 { font-size: 1.05em; }
-h5 { font-size: 0.95em; }
-h6 { font-size: 0.9em; color: var(--secondary); }
+h5 { font-size: 1em; font-style: italic; font-weight: 600; }
+h6 { font-size: 0.92em; color: var(--secondary); }
 
 h1 + h2, h2 + h3, h3 + h4 {
-    margin-top: 0.9em;
+    margin-top: 1em;
 }
 
-p, ul, ol, blockquote, pre, table, .table-wrap {
-    margin: 0 0 1.05em;
+/* The Markdown level of a heading, hung in the left margin. */
+h1::before, h2::before, h3::before {
+    position: absolute;
+    right: 100%;
+    margin-right: 0.9em;
+    font: 500 12px / 1 var(--mono);
+    letter-spacing: 0.02em;
+    color: color-mix(in srgb, var(--accent) 60%, transparent);
+    white-space: nowrap;
+}
+
+h1::before { content: "#"; top: 1.55em; font-size: 13px; }
+h2::before { content: "##"; top: 0.98em; }
+h3::before { content: "###"; top: 0.7em; }
+
+/* Text */
+
+p, ul, ol, blockquote, pre, .table-wrap {
+    margin: 0 0 1.1em;
+}
+
+h1 + p {
+    font-size: 1.14em;
+    line-height: 1.55;
+    color: color-mix(in srgb, var(--text) 72%, transparent);
 }
 
 a {
     color: var(--accent);
-    text-decoration: none;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    border-radius: 3px;
 }
 
 a:hover {
-    text-decoration: underline;
+    background: var(--highlight);
+    text-decoration-color: transparent;
 }
 
 strong {
-    font-weight: 600;
+    font-weight: 700;
 }
 
+del {
+    color: var(--secondary);
+}
+
+mark, ::selection {
+    background: var(--highlight);
+    color: inherit;
+}
+
+/* Lists */
+
 ul, ol {
-    padding-left: 1.6em;
+    padding-left: 1.5em;
 }
 
 li {
-    margin: 0.25em 0;
+    margin: 0.3em 0;
+}
+
+li::marker {
+    color: var(--secondary);
+    font-variant-numeric: tabular-nums;
 }
 
 li > p {
     margin-bottom: 0.4em;
 }
 
-li > ul, li > ol {
+li > :last-child {
     margin-bottom: 0;
 }
 
 li.task {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.6em;
+    margin-left: -1.5em;
     list-style: none;
-    margin-left: -1.45em;
 }
 
-li.task input {
-    margin: 0 0.5em 0 0;
-    vertical-align: -1px;
-    accent-color: var(--accent);
+li.task > :not(.box) {
+    grid-column: 2;
 }
+
+.box {
+    position: relative;
+    width: 0.95em;
+    height: 0.95em;
+    margin-top: calc((var(--leading) * 1em - 0.95em) / 2);
+    border: 1.5px solid var(--secondary);
+    border-radius: 0.28em;
+}
+
+.box.checked {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+.box.checked::after {
+    content: "";
+    position: absolute;
+    left: 28%;
+    top: 6%;
+    width: 30%;
+    height: 60%;
+    border: solid var(--bg);
+    border-width: 0 2px 2px 0;
+    transform: rotate(42deg);
+}
+
+/* Quotes and rules */
 
 blockquote {
     margin-left: 0;
     margin-right: 0;
-    padding: 2px 0 2px 18px;
-    border-left: 3px solid var(--accent);
-    color: var(--secondary);
+    padding: 0.1em 0 0.1em 1.2em;
+    border-left: 2px solid var(--accent);
+    font-style: italic;
+    color: color-mix(in srgb, var(--text) 78%, transparent);
 }
 
 blockquote > :last-child {
     margin-bottom: 0;
 }
 
+/* A thematic break is written `***`, so it is drawn as one. */
+hr {
+    margin: 2.6em 0;
+    border: 0;
+    text-align: center;
+    line-height: 1;
+}
+
+hr::before {
+    content: "* * *";
+    font-family: var(--mono);
+    font-size: 0.8em;
+    letter-spacing: 0.5em;
+    margin-right: -0.5em;
+    color: var(--secondary);
+}
+
+/* Code */
+
 code, pre, kbd {
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 0.875em;
+    font-family: var(--mono);
+    font-size: 0.84em;
 }
 
 code {
-    padding: 0.15em 0.4em;
-    border-radius: 6px;
-    background: var(--fill-strong);
+    padding: 0.14em 0.36em;
+    border-radius: 5px;
+    background: var(--fill);
 }
 
 pre {
-    padding: 16px 18px;
-    border-radius: 12px;
+    position: relative;
+    padding: 1.1em 1.25em;
+    border-radius: 10px;
     background: var(--fill);
-    line-height: 1.55;
+    line-height: 1.6;
     overflow-x: auto;
+    tab-size: 4;
 }
 
 pre code {
@@ -157,55 +280,75 @@ pre code {
     font-size: 1em;
 }
 
-kbd {
-    padding: 0.1em 0.45em;
-    border: 1px solid var(--rule);
-    border-bottom-width: 2px;
-    border-radius: 6px;
+pre[data-lang]::after {
+    content: attr(data-lang);
+    position: absolute;
+    top: 0.7em;
+    right: 1em;
+    font: 11px / 1 var(--ui);
+    color: var(--secondary);
 }
 
-hr {
-    height: 1px;
-    margin: 2.4em 0;
-    border: 0;
-    background: var(--rule);
+.tok-c { color: var(--secondary); font-style: italic; }
+.tok-k { color: var(--accent); font-weight: 600; }
+.tok-s, .tok-n { color: var(--code); }
+.tok-t { color: color-mix(in srgb, var(--accent) 55%, var(--text)); }
+
+kbd {
+    padding: 0.1em 0.42em;
+    border: 1px solid var(--rule);
+    border-bottom-width: 2px;
+    border-radius: 5px;
 }
+
+/* Media */
 
 img, video {
     max-width: 100%;
     height: auto;
-    border-radius: 10px;
+    border-radius: 8px;
 }
+
+/* Tables are data: set in the system face, ruled with hairlines only. */
 
 .table-wrap {
     overflow-x: auto;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
 }
 
 table {
     width: 100%;
-    margin: 0;
     border-collapse: collapse;
-    font-size: 0.94em;
+    font-family: var(--ui);
+    font-size: 0.82em;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
 }
 
 th, td {
-    padding: 9px 14px;
+    padding: 0.62em 1em 0.62em 0;
     border-bottom: 1px solid var(--rule);
     text-align: left;
     vertical-align: top;
 }
 
 th {
-    background: var(--fill);
+    border-bottom: 1.5px solid var(--text);
     font-weight: 600;
 }
 
-tr:last-child > td {
-    border-bottom: 0;
+th:last-child, td:last-child {
+    padding-right: 0;
 }
 
-::selection {
-    background: color-mix(in srgb, var(--accent) 28%, transparent);
+/* In a narrow pane the margin is too tight for the hanging markers. */
+@media (max-width: 620px) {
+    body {
+        padding: 36px 28px 96px;
+    }
+
+    h1 { font-size: 2em; }
+
+    h1::before, h2::before, h3::before {
+        display: none;
+    }
 }

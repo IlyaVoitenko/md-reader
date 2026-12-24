@@ -5,11 +5,12 @@ A small native macOS app for reading and editing Markdown files. It opens `.md` 
 ## Features
 
 - **Three modes**: Read, Split (editor and live preview side by side) and Edit. Switch with `⌘1`, `⌘2`, `⌘3`.
-- **GitHub-flavored Markdown**: tables, task lists, strikethrough, fenced code blocks, plus YAML front matter is hidden in the preview.
+- **Book-like reading view**: serif type in a narrow column, heading levels hung in the margin, a reading-progress line along the top.
+- **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto to follow the system, serif, sans or mono type, and text size.
+- **GitHub-flavored Markdown**: tables, task lists, strikethrough and fenced code blocks with basic syntax coloring. YAML front matter is hidden in the preview.
 - **Outline sidebar**: the document's headings; click one to jump to it.
-- **Light and dark appearance**, following the system.
-- **Editing helpers**: bold `⌘B`, italic `⌘I`, inline code `⌘E`, strikethrough `⇧⌘X`, link `⌘K`, find `⌘F`, undo, autosave.
-- **Word count and reading time** in the status bar.
+- **Editor with Markdown coloring**: bold `⌘B`, italic `⌘I`, inline code `⌘E`, strikethrough `⇧⌘X`, link `⌘K`, find `⌘F`, undo, autosave.
+- **Word count and reading time** under the window title.
 - **Document-based**: tabs, recent files, and "Open With" in Finder all work.
 - Local images next to the file are displayed; links open in your browser.
 
@@ -43,14 +44,16 @@ MDReader/
   MDReaderApp.swift           App entry point (document-based scene)
   Model/
     MarkdownDocument.swift    Reading and writing files
-    MarkdownRenderer.swift    Markdown → HTML, outline, statistics
+    MarkdownRenderer.swift    Outline, statistics, front matter
+    HTMLRenderer.swift        Markdown → HTML
+    ReaderStyle.swift         Themes, typefaces, text size
     ViewMode.swift            Read / Split / Edit
   Views/
     ContentView.swift         Window layout and toolbar
-    EditorView.swift          Text editor and formatting actions
+    EditorView.swift          Text editor, syntax coloring, formatting actions
     PreviewView.swift         Rendered preview
     OutlineView.swift         Headings sidebar
-    StatusBar.swift           Word count and reading time
+    AppearancePopover.swift   Reading settings
   Commands/AppCommands.swift  Menu commands and shortcuts
   Resources/preview.css       Preview styling
 MDReaderTests/                Unit tests
@@ -67,4 +70,4 @@ Tests live in `MDReaderTests` and use Swift Testing. Run them with `⌘U` in Xco
 xcodebuild -project MDReader.xcodeproj -scheme MDReader -derivedDataPath build test
 ```
 
-`MarkdownRenderer` has no UI dependencies, which makes it the easiest part to cover.
+`MarkdownRenderer` and `HTMLRenderer` have no UI dependencies, which makes them the easiest parts to cover.
