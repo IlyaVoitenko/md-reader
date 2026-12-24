@@ -129,6 +129,18 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
+    func nextParagraph() {
+        guard isActive else { return }
+        speak(at: index + 1)
+    }
+
+    /// Goes back to the start of the paragraph being read. Pressed again
+    /// before a new word is spoken, goes to the paragraph before it.
+    func previousParagraph() {
+        guard isActive else { return }
+        speak(at: wordLocation > 0 ? index : max(0, index - 1))
+    }
+
     func stop() {
         if isActive, blocks.indices.contains(index) {
             resumePoint = (index, blocks[index], wordLocation)

@@ -8,7 +8,7 @@ A small native macOS app for reading and editing Markdown files. It opens `.md` 
 - **Book-like reading view**: serif type in a narrow column, heading levels hung in the margin, a reading-progress line along the top.
 - **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto, which follows the Mac's Light or Dark Mode with a theme you pick for each, serif, sans or mono type, text size, a solid or Liquid Glass page background with adjustable transparency, and a gradient or plain line under the word being read aloud.
 - **GitHub-flavored Markdown**: tables, task lists, strikethrough and fenced code blocks with basic syntax coloring. YAML front matter is hidden in the preview.
-- **Read aloud**: the system voice reads the document from where you are. The paragraph being read is marked and a thin line follows the current word; pause, step back or forward a sentence, change speed. The Mac stays awake while it reads; this can be turned off in the reading settings.
+- **Read aloud**: the system voice reads the document from where you are. The paragraph being read is marked and a thin line follows the current word; pause, step back or forward a sentence or a paragraph, change speed. The Mac stays awake while it reads; this can be turned off in the reading settings.
 - **Summarize**: a short summary made on-device with Apple Intelligence (macOS 26 or later, Apple Intelligence turned on).
 - **Sidebar**: the document's headings with the current section marked, the other Markdown files in the same folder, or the documents you opened lately. Files open as tabs.
 - **Find** `⌘F` in the reading view and in the editor.
@@ -31,7 +31,15 @@ Open `MDReader.xcodeproj` in Xcode and press Run, or build from the terminal:
 xcodebuild -project MDReader.xcodeproj -scheme MDReader -configuration Release -derivedDataPath build build
 ```
 
-The app is created at `build/Build/Products/Release/MDReader.app`. Copy it to `/Applications` to keep it.
+The app is created at `build/Build/Products/Release/MDReader.app`.
+
+To build and install into `/Applications` in one step:
+
+```bash
+./scripts/install.sh
+```
+
+Use the script rather than copying the app by hand. The app has no developer certificate, and the script signs it so that macOS treats every build as the same app; otherwise each rebuild would ask again for access to Documents, Desktop and Downloads.
 
 The first build downloads one dependency, [swift-markdown](https://github.com/swiftlang/swift-markdown), through Swift Package Manager.
 

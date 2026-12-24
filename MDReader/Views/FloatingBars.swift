@@ -43,7 +43,10 @@ struct SpeechBar: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Button("Previous Sentence", systemImage: "backward.fill") { speech.previous() }
+            Button("Previous Paragraph", systemImage: "backward.fill") { speech.previousParagraph() }
+                .help("Previous paragraph")
+            Button("Previous Sentence", systemImage: "backward.end.fill") { speech.previous() }
+                .help("Previous sentence")
             Button(
                 speech.state == .paused ? "Continue" : "Pause",
                 systemImage: speech.state == .paused ? "play.fill" : "pause.fill"
@@ -52,7 +55,10 @@ struct SpeechBar: View {
             }
             .font(.title3)
             .frame(width: 22)
-            Button("Next Sentence", systemImage: "forward.fill") { speech.next() }
+            Button("Next Sentence", systemImage: "forward.end.fill") { speech.next() }
+                .help("Next sentence")
+            Button("Next Paragraph", systemImage: "forward.fill") { speech.nextParagraph() }
+                .help("Next paragraph")
 
             Divider().frame(height: 16)
 
