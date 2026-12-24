@@ -33,9 +33,17 @@ struct MarkdownDocument: FileDocument {
     }
 
     /// Decodes file contents as UTF-8, falling back to UTF-16 and Latin-1.
+    ///
+    /// UTF-16 is tried only for data that starts with a byte order mark:
+    /// almost any bytes decode as UTF-16, so without the mark a Latin-1
+    /// file would come out as unrelated characters.
     static func decode(_ data: Data) -> String? {
         if let text = String(data: data, encoding: .utf8) { return text }
-        if let text = String(data: data, encoding: .utf16) { return text }
+        let mark = Array(data.prefix(2))
+        if mark == [0xFF, 0xFE] || mark == [0xFE, 0xFF],
+           let text = String(data: data, encoding: .utf16) {
+            return text
+        }
         return String(data: data, encoding: .isoLatin1)
     }
 }

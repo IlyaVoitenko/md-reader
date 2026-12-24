@@ -89,9 +89,20 @@ private struct HeadingCollector: MarkupWalker {
             OutlineItem(
                 id: items.count,
                 level: heading.level,
-                title: heading.plainText,
+                title: Self.title(of: heading),
                 line: (heading.range?.lowerBound.line ?? 1) + lineOffset
             )
         )
+    }
+
+    /// The heading's text without Markdown marks. `plainText` keeps the
+    /// backticks around inline code, which do not belong in the sidebar.
+    private static func title(of markup: Markup) -> String {
+        switch markup {
+        case let text as Text: text.string
+        case let code as InlineCode: code.code
+        case is SoftBreak, is LineBreak: " "
+        default: markup.children.map(title(of:)).joined()
+        }
     }
 }

@@ -79,4 +79,18 @@ Tests live in `MDReaderTests` and use Swift Testing. Run them with `⌘U` in Xco
 xcodebuild -project MDReader.xcodeproj -scheme MDReader -derivedDataPath build test
 ```
 
-`MarkdownRenderer` and `HTMLRenderer` have no UI dependencies, which makes them the easiest parts to cover.
+The folders mirror the app's: a test for `MDReader/Model/Foo.swift` goes in `MDReaderTests/Model/FooTests.swift`. New files are picked up without touching the project file.
+
+```
+MDReaderTests/Model/
+  MarkdownRendererTests.swift   Whole documents: HTML, outline, stats together
+  FrontMatterTests.swift        Removing the YAML block at the top
+  DocumentStatsTests.swift      Words, characters, reading time
+  HTMLRendererTests.swift       HTML for each Markdown element, escaping, anchors
+  ReaderStyleTests.swift        Themes, palettes, CSS variables
+  SummarizerTests.swift         Splitting long text into parts
+  MarkdownDocumentTests.swift   Text encodings, file types
+  ViewModeTests.swift           Read, Split, Edit
+```
+
+The views, read aloud and the Apple Intelligence model are not covered.
