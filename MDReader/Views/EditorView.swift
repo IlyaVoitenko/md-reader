@@ -7,6 +7,8 @@ struct EditorView: NSViewRepresentable {
     @Binding var text: String
     let style: ReaderStyle
     let controller: EditorController
+    /// Called with the 1-based line the cursor is on.
+    var onCursorLineChange: (Int) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -67,6 +69,7 @@ struct EditorView: NSViewRepresentable {
         func apply(_ style: ReaderStyle, to textView: NSTextView) {
             highlighter = MarkdownHighlighter(style: style)
             textView.backgroundColor = NSColor(hex: style.palette.background)
+            textView.drawsBackground = !style.usesGlassBackground
             textView.insertionPointColor = NSColor(hex: style.palette.accent)
             textView.selectedTextAttributes = [
                 .backgroundColor: NSColor(hex: style.palette.highlight),
@@ -83,6 +86,24 @@ struct EditorView: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             parent.text = textView.string
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            let string = textView.string as NSString
+            let location = min(textView.selectedRange().location, string.length)
+            var line = 1
+            string.enumerateSubstrings(
+                in: NSRange(location: 0, length: location),
+                options: [.byLines, .substringNotRequired]
+            ) { _, _, enclosing, _ in
+                // Count only lines that end before the cursor.
+                if NSMaxRange(enclosing) <= location, enclosing.length > 0,
+                   string.character(at: NSMaxRange(enclosing) - 1) == 10 || string.character(at: NSMaxRange(enclosing) - 1) == 13 {
+                    line += 1
+                }
+            }
+            parent.onCursorLineChange(line)
         }
 
         func textStorage(
@@ -247,6 +268,15 @@ final class EditorController {
         textView.insertText(replacement, replacementRange: range)
         textView.setSelectedRange(newSelection)
         textView.window?.makeFirstResponder(textView)
+    }
+
+    /// Shows the text view's find bar, or moves to the next or previous match.
+    func find(_ action: NSTextFinder.Action) {
+        guard let textView else { return }
+        let item = NSMenuItem()
+        item.tag = action.rawValue
+        textView.window?.makeFirstResponder(textView)
+        textView.performTextFinderAction(item)
     }
 
     /// Scrolls to a 1-based line and places the cursor at its start.

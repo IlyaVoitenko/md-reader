@@ -5,6 +5,10 @@ struct AppearancePopover: View {
     @Binding var theme: ReaderTheme
     @Binding var font: ReaderFont
     @Binding var size: Double
+    @Binding var usesGradientLine: Bool
+    @Binding var usesGlassBackground: Bool
+    /// Colors of the theme in use, for the line previews.
+    let palette: Palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -36,6 +40,58 @@ struct AppearancePopover: View {
                 Image(systemName: "textformat.size.larger")
             }
             .foregroundStyle(.secondary)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Background")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    OptionCard(
+                        title: "Solid",
+                        palette: palette,
+                        isGlass: false,
+                        isSelected: !usesGlassBackground
+                    ) {
+                        usesGlassBackground = false
+                    }
+                    OptionCard(
+                        title: "Liquid Glass",
+                        palette: palette,
+                        isGlass: true,
+                        isSelected: usesGlassBackground
+                    ) {
+                        usesGlassBackground = true
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Line under the word being read aloud")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    OptionCard(
+                        title: "Gradient",
+                        palette: palette,
+                        isGlass: usesGlassBackground,
+                        lineColors: palette.spoken,
+                        isSelected: usesGradientLine
+                    ) {
+                        usesGradientLine = true
+                    }
+                    OptionCard(
+                        title: "Plain",
+                        palette: palette,
+                        isGlass: usesGlassBackground,
+                        lineColors: [palette.accent],
+                        isSelected: !usesGradientLine
+                    ) {
+                        usesGradientLine = false
+                    }
+                }
+            }
         }
         .padding(18)
         .frame(width: 340)
@@ -60,7 +116,7 @@ private struct ThemeSwatch: View {
                 .frame(width: 38, height: 38)
                 .padding(3)
                 .overlay {
-                    Circle().strokeBorder(Color.accentColor, lineWidth: isSelected ? 2 : 0)
+                    Circle().strokeBorder(Color.accentColor, lineWidth: isSelected ? 1 : 0)
                 }
 
                 Text(theme.title)
@@ -92,5 +148,63 @@ private struct ThemeSwatch: View {
 
     private var ink: Color {
         theme == .auto ? Color(hex: "#8A8A90") : Color(hex: theme.palette(for: .light).text)
+    }
+}
+
+/// A selectable sample: a word on the page background it stands for,
+/// optionally with the read-aloud line under it.
+private struct OptionCard: View {
+    let title: String
+    let palette: Palette
+    /// Draws the card as glass instead of the theme's solid color.
+    let isGlass: Bool
+    /// Colors of the line under the word; `nil` for no line.
+    var lineColors: [String]?
+    let isSelected: Bool
+    let action: () -> Void
+
+    private let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Text(title)
+                    .font(.system(size: 14, weight: .medium, design: .serif))
+                    .foregroundStyle(isGlass ? AnyShapeStyle(.primary) : AnyShapeStyle(Color(hex: palette.text)))
+                if let lineColors {
+                    Capsule()
+                        .fill(LinearGradient(colors: gradient(lineColors), startPoint: .leading, endPoint: .trailing))
+                        .frame(width: 58, height: 3)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background { cardBackground }
+            .overlay {
+                shape.strokeBorder(
+                    isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary.opacity(0.12)),
+                    lineWidth: 1
+                )
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var cardBackground: some View {
+        if !isGlass {
+            shape.fill(Color(hex: palette.background))
+        } else if #available(macOS 26.0, *) {
+            Color.clear.glassEffect(.regular.tint(Color(hex: palette.background).opacity(0.35)), in: shape)
+        } else {
+            shape.fill(.ultraThinMaterial)
+        }
+    }
+
+    /// A gradient needs two stops, so a single color is repeated.
+    private func gradient(_ colors: [String]) -> [Color] {
+        (colors.count > 1 ? colors : colors + colors).map { Color(hex: $0) }
     }
 }

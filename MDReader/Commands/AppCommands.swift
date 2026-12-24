@@ -6,6 +6,14 @@ import UniformTypeIdentifiers
 struct DocumentContext {
     let mode: Binding<ViewMode>
     let editor: EditorController
+    let isSpeaking: Bool
+    let find: () -> Void
+    let findNext: () -> Void
+    let findPrevious: () -> Void
+    let print: () -> Void
+    let exportPDF: () -> Void
+    let toggleSpeech: () -> Void
+    let summarize: () -> Void
 }
 
 extension FocusedValues {
@@ -22,6 +30,28 @@ struct AppCommands: Commands {
             }
         }
 
+        CommandGroup(replacing: .importExport) {
+            Button("Export as PDF…") { context?.exportPDF() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(context == nil)
+        }
+
+        CommandGroup(replacing: .printItem) {
+            Button("Print…") { context?.print() }
+                .keyboardShortcut("p")
+                .disabled(context == nil)
+        }
+
+        CommandGroup(after: .textEditing) {
+            Divider()
+            Button("Find…") { context?.find() }
+                .keyboardShortcut("f")
+            Button("Find Next") { context?.findNext() }
+                .keyboardShortcut("g")
+            Button("Find Previous") { context?.findPrevious() }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+        }
+
         CommandGroup(before: .toolbar) {
             ForEach(Array(ViewMode.allCases.enumerated()), id: \.element) { index, mode in
                 Button(mode.title) {
@@ -30,6 +60,14 @@ struct AppCommands: Commands {
                 .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
             }
             .disabled(context == nil)
+            Divider()
+            Button(context?.isSpeaking == true ? "Stop Reading Aloud" : "Read Aloud") {
+                context?.toggleSpeech()
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .disabled(context == nil)
+            Button("Summarize") { context?.summarize() }
+                .disabled(context == nil)
             Divider()
         }
 

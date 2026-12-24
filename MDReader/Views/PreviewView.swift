@@ -9,6 +9,8 @@ struct PreviewView: NSViewRepresentable {
     let fileURL: URL?
     let style: ReaderStyle
     let controller: PreviewController
+    /// Called with the index of the heading the reader has scrolled to.
+    var onSectionChange: (Int?) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -20,24 +22,33 @@ struct PreviewView: NSViewRepresentable {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.setURLSchemeHandler(LocalImageSchemeHandler(), forURLScheme: LocalImageSchemeHandler.scheme)
 
+        let messages = WeakMessageHandler()
+        messages.target = context.coordinator
+        configuration.userContentController.add(messages, contentWorld: PreviewPage.world, name: PreviewPage.messageName)
+
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.setValue(false, forKey: "drawsBackground")
         webView.allowsMagnification = true
 
         context.coordinator.webView = webView
+        context.coordinator.controller = controller
         controller.webView = webView
         return webView
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
         controller.webView = webView
+        context.coordinator.onSectionChange = onSectionChange
         context.coordinator.show(html: html, fileURL: fileURL, style: style)
     }
 
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         weak var webView: WKWebView?
+        weak var controller: PreviewController?
+        var onSectionChange: (Int?) -> Void = { _ in }
+
         private var baseURL: URL?
         private var isLoaded = false
         private var shownHTML: String?
@@ -48,6 +59,7 @@ struct PreviewView: NSViewRepresentable {
             pendingHTML = html
             let styleChanged = style != self.style
             self.style = style
+
             let base = LocalImageSchemeHandler.baseURL(forDocumentAt: fileURL)
             if base != baseURL || webView?.url == nil {
                 // First load, or the file moved: reload the page shell so
@@ -58,32 +70,36 @@ struct PreviewView: NSViewRepresentable {
                 webView?.loadHTMLString(PreviewPage.shell(style: style), baseURL: base)
             } else if isLoaded {
                 if styleChanged {
-                    webView?.callAsyncJavaScript(
-                        PreviewPage.styleScript,
-                        arguments: ["variables": style.cssVariables],
-                        in: nil,
-                        in: .page
-                    )
+                    run(PreviewPage.styleScript, ["variables": style.cssVariables])
                 }
                 applyPending()
             }
         }
 
+        private func run(_ script: String, _ arguments: [String: Any] = [:]) {
+            webView?.callAsyncJavaScript(script, arguments: arguments, in: nil, in: PreviewPage.world)
+        }
+
         private func applyPending() {
             guard pendingHTML != shownHTML else { return }
+            let isReplacement = shownHTML != nil
             shownHTML = pendingHTML
             // Replacing the article in place keeps the scroll position.
-            webView?.callAsyncJavaScript(
-                PreviewPage.updateScript,
-                arguments: ["html": pendingHTML],
-                in: nil,
-                in: .page
-            )
+            run(PreviewPage.updateScript, ["html": pendingHTML])
+            if isReplacement {
+                controller?.onContentReplaced?()
+            }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             isLoaded = true
+            run(PreviewPage.trackingScript)
             applyPending()
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let body = message.body as? [String: Any], let section = body["section"] as? Int else { return }
+            onSectionChange(section >= 0 ? section : nil)
         }
 
         func webView(
@@ -106,11 +122,9 @@ struct PreviewView: NSViewRepresentable {
             decisionHandler(.cancel)
             if isLocal {
                 if let fragment = url.fragment, url.path == webView.url?.path {
-                    webView.callAsyncJavaScript(
+                    run(
                         "document.getElementById(id)?.scrollIntoView({behavior: 'smooth'})",
-                        arguments: ["id": fragment.removingPercentEncoding ?? fragment],
-                        in: nil,
-                        in: .page
+                        ["id": fragment.removingPercentEncoding ?? fragment]
                     )
                 } else {
                     openLocalFile(URL(fileURLWithPath: url.path))
@@ -131,22 +145,119 @@ struct PreviewView: NSViewRepresentable {
     }
 }
 
-/// Lets the outline scroll the preview.
+/// Keeps the web view's message handler from retaining the coordinator.
+private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+/// What the rest of the window can ask the preview to do.
 @MainActor
 final class PreviewController {
     weak var webView: WKWebView?
+    /// Called when the document text changes under a preview that was already showing it.
+    var onContentReplaced: (() -> Void)?
+
+    var isAvailable: Bool { webView?.window != nil }
+
+    @discardableResult
+    private func call(_ script: String, _ arguments: [String: Any] = [:]) async -> Any? {
+        guard let webView else { return nil }
+        return try? await webView.callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: PreviewPage.world)
+    }
+
+    private func run(_ script: String, _ arguments: [String: Any] = [:]) {
+        webView?.callAsyncJavaScript(script, arguments: arguments, in: nil, in: PreviewPage.world)
+    }
 
     func scrollToHeading(_ index: Int) {
-        webView?.callAsyncJavaScript(
+        run(
             "document.querySelector(`[data-index=\"${index}\"]`)?.scrollIntoView({behavior: 'smooth', block: 'start'})",
-            arguments: ["index": index],
-            in: nil,
-            in: .page
+            ["index": index]
         )
+    }
+
+    // MARK: Find
+
+    /// Selects the next (or previous) match. Returns `false` when there is none.
+    func find(_ text: String, backwards: Bool = false) async -> Bool {
+        guard let webView, !text.isEmpty else { return false }
+        let configuration = WKFindConfiguration()
+        configuration.backwards = backwards
+        configuration.wraps = true
+        configuration.caseSensitive = false
+        let result = try? await webView.find(text, configuration: configuration)
+        return result?.matchFound ?? false
+    }
+
+    func clearSelection() {
+        run("getSelection().removeAllRanges()")
+    }
+
+    // MARK: Print and PDF
+
+    /// Opens the print dialog, or writes a paginated PDF when `url` is given.
+    func print(savingTo url: URL? = nil) {
+        guard let webView, let window = webView.window else { return }
+        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+        info.topMargin = 54
+        info.bottomMargin = 54
+        info.leftMargin = 60
+        info.rightMargin = 60
+        info.horizontalPagination = .fit
+        info.verticalPagination = .automatic
+        info.isVerticallyCentered = false
+        if let url {
+            info.jobDisposition = .save
+            info.dictionary().setObject(url, forKey: NSPrintInfo.AttributeKey.jobSavingURL as NSCopying)
+        }
+        let operation = webView.printOperation(with: info)
+        operation.showsPrintPanel = url == nil
+        operation.showsProgressPanel = true
+        operation.view?.frame = webView.bounds
+        operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+    }
+
+    // MARK: Read aloud
+
+    /// Numbers the paragraphs and headings that can be read aloud. Returns
+    /// their text and the index of the first one currently on screen.
+    func prepareSpeech() async -> (blocks: [String], start: Int)? {
+        guard
+            let result = await call(PreviewPage.prepareSpeechScript) as? [String: Any],
+            let blocks = result["texts"] as? [String],
+            let start = result["start"] as? Int,
+            !blocks.isEmpty
+        else { return nil }
+        return (blocks, start)
+    }
+
+    /// Marks the block being read and, within it, the word being spoken.
+    func markSpeech(block: Int, word: NSRange?, scroll: Bool) {
+        run(
+            PreviewPage.markSpeechScript,
+            [
+                "index": block,
+                "location": word?.location ?? -1,
+                "length": word?.length ?? 0,
+                "scroll": scroll,
+            ]
+        )
+    }
+
+    func clearSpeech() {
+        run(PreviewPage.clearSpeechScript)
     }
 }
 
 enum PreviewPage {
+    /// The app's scripts run in their own world, apart from the document.
+    static let world = WKContentWorld.defaultClient
+    static let messageName = "reader"
+
     private static let css: String = Bundle.main.url(forResource: "preview", withExtension: "css")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
 
@@ -175,6 +286,29 @@ enum PreviewPage {
         for (const [name, value] of Object.entries(variables)) {
             document.documentElement.style.setProperty(name, value);
         }
+        """
+
+    /// Reports which heading the reader has scrolled past, for the outline.
+    static let trackingScript = """
+        let scheduled = false;
+        let last = null;
+        function report() {
+            scheduled = false;
+            let current = -1;
+            for (const heading of document.querySelectorAll('[data-index]')) {
+                if (heading.getBoundingClientRect().top > 96) break;
+                current = Number(heading.dataset.index);
+            }
+            if (current === last) return;
+            last = current;
+            window.webkit.messageHandlers.reader.postMessage({ section: current });
+        }
+        window.mdReportSection = () => { last = null; report(); };
+        addEventListener('scroll', () => {
+            if (scheduled) return;
+            scheduled = true;
+            requestAnimationFrame(report);
+        }, { passive: true });
         """
 
     /// Swaps in new HTML, then colors the code blocks that name a language.
@@ -220,7 +354,74 @@ enum PreviewPage {
             const lang = code.parentElement.dataset.lang;
             if (!PLAIN.has(lang) && code.textContent.length < 200000) paint(code, lang);
         });
+        document.getElementById('spoken-bar')?.setAttribute('hidden', '');
+        window.mdReportSection?.();
         """#
+
+    static let prepareSpeechScript = """
+        const blocks = [...document.querySelectorAll('#content :is(h1, h2, h3, h4, h5, h6, p)')]
+            .filter((block) => block.textContent.trim() !== '');
+        document.querySelectorAll('[data-speak]').forEach((block) => block.removeAttribute('data-speak'));
+        blocks.forEach((block, index) => { block.dataset.speak = index; });
+        const start = blocks.findIndex((block) => block.getBoundingClientRect().bottom > 72);
+        return { texts: blocks.map((block) => block.textContent), start: Math.max(0, start) };
+        """
+
+    static let markSpeechScript = """
+        const block = document.querySelector(`[data-speak="${index}"]`);
+        document.querySelectorAll('.speaking').forEach((other) => {
+            if (other !== block) other.classList.remove('speaking');
+        });
+        let bar = document.getElementById('spoken-bar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'spoken-bar';
+            bar.hidden = true;
+            document.body.append(bar);
+        }
+        if (!block) { bar.hidden = true; return; }
+        block.classList.add('speaking');
+        if (scroll) block.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        if (location < 0 || length <= 0) { bar.hidden = true; return; }
+
+        // Turn the character range within the block's text into a DOM range.
+        const range = document.createRange();
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        const end = location + length;
+        let offset = 0;
+        let started = false;
+        let complete = false;
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const next = offset + node.length;
+            if (!started && location < next) {
+                range.setStart(node, location - offset);
+                started = true;
+            }
+            if (started && end <= next) {
+                range.setEnd(node, end - offset);
+                complete = true;
+                break;
+            }
+            offset = next;
+        }
+        const rect = complete ? range.getClientRects()[0] : null;
+        if (!rect) { bar.hidden = true; return; }
+
+        // Glide along a line; jump without animation to a new line.
+        const top = Math.round(rect.bottom + scrollY - 1);
+        const sameLine = !bar.hidden && Number(bar.dataset.top) === top;
+        bar.style.transition = sameLine ? '' : 'none';
+        bar.dataset.top = top;
+        bar.style.transform = `translate(${rect.left + scrollX}px, ${top}px)`;
+        bar.style.width = `${rect.width}px`;
+        bar.hidden = false;
+        """
+
+    static let clearSpeechScript = """
+        document.querySelectorAll('.speaking').forEach((block) => block.classList.remove('speaking'));
+        document.getElementById('spoken-bar')?.setAttribute('hidden', '');
+        """
 }
 
 /// Serves images that sit next to the Markdown file. A web view cannot read

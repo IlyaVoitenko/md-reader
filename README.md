@@ -6,10 +6,14 @@ A small native macOS app for reading and editing Markdown files. It opens `.md` 
 
 - **Three modes**: Read, Split (editor and live preview side by side) and Edit. Switch with `⌘1`, `⌘2`, `⌘3`.
 - **Book-like reading view**: serif type in a narrow column, heading levels hung in the margin, a reading-progress line along the top.
-- **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto to follow the system, serif, sans or mono type, and text size.
+- **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto to follow the system, serif, sans or mono type, text size, a solid or Liquid Glass page background, and a gradient or plain line under the word being read aloud.
 - **GitHub-flavored Markdown**: tables, task lists, strikethrough and fenced code blocks with basic syntax coloring. YAML front matter is hidden in the preview.
-- **Outline sidebar**: the document's headings; click one to jump to it.
-- **Editor with Markdown coloring**: bold `⌘B`, italic `⌘I`, inline code `⌘E`, strikethrough `⇧⌘X`, link `⌘K`, find `⌘F`, undo, autosave.
+- **Read aloud**: the system voice reads the document from where you are. The paragraph being read is marked and a thin line follows the current word; pause, skip by paragraph, change speed.
+- **Summarize**: a short summary made on-device with Apple Intelligence (macOS 26 or later, Apple Intelligence turned on).
+- **Sidebar**: the document's headings with the current section marked, or the other Markdown files in the same folder. Files open as tabs.
+- **Find** `⌘F` in the reading view and in the editor.
+- **Print** `⌘P` and **Export as PDF** `⇧⌘E`, paginated, black on white whatever the theme.
+- **Editor with Markdown coloring**: bold `⌘B`, italic `⌘I`, inline code `⌘E`, strikethrough `⇧⌘X`, link `⌘K`, undo, autosave.
 - **Word count and reading time** under the window title.
 - **Document-based**: tabs, recent files, and "Open With" in Finder all work.
 - Local images next to the file are displayed; links open in your browser.
@@ -48,12 +52,17 @@ MDReader/
     HTMLRenderer.swift        Markdown → HTML
     ReaderStyle.swift         Themes, typefaces, text size
     ViewMode.swift            Read / Split / Edit
+    SpeechController.swift    Read aloud
+    Summarizer.swift          Apple Intelligence summaries
   Views/
     ContentView.swift         Window layout and toolbar
     EditorView.swift          Text editor, syntax coloring, formatting actions
     PreviewView.swift         Rendered preview
-    OutlineView.swift         Headings sidebar
+    SidebarView.swift         Headings and folder files
+    FloatingBars.swift        Find bar and read-aloud controls
+    SummaryPopover.swift      Summary
     AppearancePopover.swift   Reading settings
+    PageBackground.swift      Solid or glass page background
   Commands/AppCommands.swift  Menu commands and shortcuts
   Resources/preview.css       Preview styling
 MDReaderTests/                Unit tests

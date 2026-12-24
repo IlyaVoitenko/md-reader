@@ -6,6 +6,7 @@
     --accent: #2b4de0;
     --highlight: #ffe873;
     --code: #1a7f5a;
+    --spoken: linear-gradient(90deg, #2f5bea, #7a5af0, #1fa8c9, #2f5bea);
     --font: ui-serif, "New York", Georgia, serif;
     --size: 18px;
     --leading: 1.7;
@@ -350,5 +351,91 @@ th:last-child, td:last-child {
 
     h1::before, h2::before, h3::before {
         display: none;
+    }
+}
+
+/* Read aloud: the paragraph being spoken gets a quiet tint, and a thin
+   line in the theme's own hues glides under the word the voice is on. */
+.speaking {
+    margin-inline: -18px;
+    padding-inline: 18px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+li > .speaking {
+    margin-inline: -7px;
+    padding-inline: 7px;
+}
+
+#spoken-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--spoken) 0 0 / 200% 100%;
+    pointer-events: none;
+    transition: transform 0.14s ease-out, width 0.14s ease-out;
+    animation: shimmer 2.8s linear infinite;
+}
+
+#spoken-bar[hidden] {
+    display: none;
+}
+
+@keyframes shimmer {
+    to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #spoken-bar {
+        transition: none;
+        animation: none;
+    }
+}
+
+/* Print and PDF always use black ink on white, whatever the theme. */
+@media print {
+    :root {
+        --bg: #ffffff !important;
+        --text: #000000 !important;
+        --secondary: #555555 !important;
+        --accent: #1d3fc4 !important;
+        --code: #1a6b4d !important;
+        --highlight: transparent !important;
+        --size: 11.5pt !important;
+    }
+
+    body {
+        padding: 0;
+    }
+
+    body::before,
+    #spoken-bar,
+    h1::before, h2::before, h3::before {
+        display: none;
+    }
+
+    .markdown {
+        max-width: none;
+    }
+
+    .speaking {
+        margin-inline: 0;
+        padding-inline: 0;
+        background: none;
+    }
+
+    pre {
+        white-space: pre-wrap;
+    }
+
+    h1, h2, h3, h4 {
+        break-after: avoid;
+    }
+
+    pre, blockquote, tr, img {
+        break-inside: avoid;
     }
 }
