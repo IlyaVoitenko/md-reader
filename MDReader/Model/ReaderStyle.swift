@@ -60,6 +60,22 @@ enum ReaderTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Themes Auto can use while the system is in Light Mode.
+    static let lightChoices: [ReaderTheme] = [.paper, .parchment, .mist]
+    /// Themes Auto can use while the system is in Dark Mode.
+    static let darkChoices: [ReaderTheme] = [.dusk, .night]
+
+    /// The theme actually shown: `auto` becomes `light` or `dark` depending
+    /// on the system; any other theme is itself. A choice that does not fit
+    /// its mode falls back to Paper or Night.
+    func resolved(systemIsDark: Bool, light: ReaderTheme = .paper, dark: ReaderTheme = .night) -> ReaderTheme {
+        guard self == .auto else { return self }
+        if systemIsDark {
+            return Self.darkChoices.contains(dark) ? dark : .night
+        }
+        return Self.lightChoices.contains(light) ? light : .paper
+    }
+
     /// `auto` follows the system appearance: Paper in light, Night in dark.
     func palette(for scheme: ColorScheme) -> Palette {
         switch self {

@@ -26,6 +26,35 @@ struct ReaderStyleTests {
         #expect(theme.colorScheme == (isDark ? .dark : .light))
     }
 
+    @Test func autoUsesTheThemePickedForTheSystemMode() {
+        #expect(ReaderTheme.auto.resolved(systemIsDark: false, light: .parchment, dark: .dusk) == .parchment)
+        #expect(ReaderTheme.auto.resolved(systemIsDark: true, light: .parchment, dark: .dusk) == .dusk)
+    }
+
+    @Test func autoDefaultsToPaperAndNight() {
+        #expect(ReaderTheme.auto.resolved(systemIsDark: false) == .paper)
+        #expect(ReaderTheme.auto.resolved(systemIsDark: true) == .night)
+    }
+
+    @Test(arguments: ReaderTheme.allCases.filter { $0 != .auto })
+    func fixedThemeIgnoresTheSystemMode(theme: ReaderTheme) {
+        #expect(theme.resolved(systemIsDark: true, light: .mist, dark: .dusk) == theme)
+        #expect(theme.resolved(systemIsDark: false, light: .mist, dark: .dusk) == theme)
+    }
+
+    /// A dark theme stored as the light choice, or Auto itself, must not be used.
+    @Test func choiceThatDoesNotFitItsModeFallsBack() {
+        #expect(ReaderTheme.auto.resolved(systemIsDark: false, light: .night, dark: .night) == .paper)
+        #expect(ReaderTheme.auto.resolved(systemIsDark: true, light: .paper, dark: .paper) == .night)
+        #expect(ReaderTheme.auto.resolved(systemIsDark: true, light: .auto, dark: .auto) == .night)
+    }
+
+    @Test func autoChoicesMatchTheirMode() {
+        #expect(ReaderTheme.lightChoices.allSatisfy { $0.colorScheme == .light })
+        #expect(ReaderTheme.darkChoices.allSatisfy { $0.colorScheme == .dark })
+        #expect(Set(ReaderTheme.lightChoices + ReaderTheme.darkChoices + [.auto]) == Set(ReaderTheme.allCases))
+    }
+
     @Test func themeTitlesAreUnique() {
         let titles = ReaderTheme.allCases.map(\.title)
         #expect(Set(titles).count == titles.count)

@@ -6,7 +6,7 @@ A small native macOS app for reading and editing Markdown files. It opens `.md` 
 
 - **Three modes**: Read, Split (editor and live preview side by side) and Edit. Switch with `⌘1`, `⌘2`, `⌘3`.
 - **Book-like reading view**: serif type in a narrow column, heading levels hung in the margin, a reading-progress line along the top.
-- **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto to follow the system, serif, sans or mono type, text size, a solid or Liquid Glass page background with adjustable transparency, and a gradient or plain line under the word being read aloud.
+- **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto, which follows the Mac's Light or Dark Mode with a theme you pick for each, serif, sans or mono type, text size, a solid or Liquid Glass page background with adjustable transparency, and a gradient or plain line under the word being read aloud.
 - **GitHub-flavored Markdown**: tables, task lists, strikethrough and fenced code blocks with basic syntax coloring. YAML front matter is hidden in the preview.
 - **Read aloud**: the system voice reads the document from where you are. The paragraph being read is marked and a thin line follows the current word; pause, step back or forward a sentence, change speed. The Mac stays awake while it reads; this can be turned off in the reading settings.
 - **Summarize**: a short summary made on-device with Apple Intelligence (macOS 26 or later, Apple Intelligence turned on).
@@ -51,6 +51,7 @@ MDReader/
     MarkdownRenderer.swift    Outline, statistics, front matter
     HTMLRenderer.swift        Markdown → HTML
     ReaderStyle.swift         Themes, typefaces, text size
+    SystemAppearance.swift    The Mac's Light or Dark Mode
     ViewMode.swift            Read / Split / Edit
     SpeechController.swift    Read aloud
     RecentFiles.swift         Recently opened documents

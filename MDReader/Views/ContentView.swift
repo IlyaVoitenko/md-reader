@@ -6,8 +6,10 @@ struct ContentView: View {
     @Binding var document: MarkdownDocument
     let fileURL: URL?
 
-    @Environment(\.colorScheme) private var colorScheme
+    @State private var system = SystemAppearance.shared
     @AppStorage("readerTheme") private var theme: ReaderTheme = .auto
+    @AppStorage("readerAutoLightTheme") private var autoLightTheme: ReaderTheme = .paper
+    @AppStorage("readerAutoDarkTheme") private var autoDarkTheme: ReaderTheme = .night
     @AppStorage("readerFont") private var font: ReaderFont = .serif
     @AppStorage("readerTextSize") private var textSize = ReaderStyle.defaultSize
     @AppStorage("readerGradientLine") private var usesGradientLine = true
@@ -35,9 +37,15 @@ struct ContentView: View {
         _mode = State(initialValue: document.wrappedValue.text.isEmpty ? .edit : ViewMode.preferred)
     }
 
+    /// The theme on screen: Auto turned into the one picked for the
+    /// system's current mode.
+    private var shownTheme: ReaderTheme {
+        theme.resolved(systemIsDark: system.isDark, light: autoLightTheme, dark: autoDarkTheme)
+    }
+
     private var style: ReaderStyle {
         ReaderStyle(
-            palette: theme.palette(for: colorScheme),
+            palette: shownTheme.palette(for: .light),
             font: font,
             size: textSize,
             usesGradientLine: usesGradientLine,
@@ -56,7 +64,9 @@ struct ContentView: View {
         .frame(minWidth: 720, minHeight: 440)
         .navigationSubtitle(subtitle)
         .toolbar { toolbar }
-        .preferredColorScheme(theme.colorScheme)
+        // Always explicit: handing the window back to the system with `nil`
+        // leaves it in whatever appearance the last theme gave it.
+        .preferredColorScheme(shownTheme.colorScheme)
         .tint(Color(hex: style.palette.accent))
         .background(WindowTabbing())
         .task(id: document.text) { await render() }
@@ -178,6 +188,8 @@ struct ContentView: View {
             .popover(isPresented: $showsAppearance, arrowEdge: .bottom) {
                 AppearancePopover(
                     theme: $theme,
+                    autoLightTheme: $autoLightTheme,
+                    autoDarkTheme: $autoDarkTheme,
                     font: $font,
                     size: $textSize,
                     usesGradientLine: $usesGradientLine,

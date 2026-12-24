@@ -3,6 +3,8 @@ import SwiftUI
 /// Reading settings: theme, typeface and text size.
 struct AppearancePopover: View {
     @Binding var theme: ReaderTheme
+    @Binding var autoLightTheme: ReaderTheme
+    @Binding var autoDarkTheme: ReaderTheme
     @Binding var font: ReaderFont
     @Binding var size: Double
     @Binding var usesGradientLine: Bool
@@ -21,6 +23,22 @@ struct AppearancePopover: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
+            }
+
+            if theme == .auto {
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+                    GridRow {
+                        Label("Light Mode", systemImage: "sun.max")
+                        autoPicker("Theme in Light Mode", selection: $autoLightTheme, choices: ReaderTheme.lightChoices)
+                    }
+                    GridRow {
+                        Label("Dark Mode", systemImage: "moon")
+                        autoPicker("Theme in Dark Mode", selection: $autoDarkTheme, choices: ReaderTheme.darkChoices)
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .help("Auto follows the Mac's appearance and uses these two themes")
             }
 
             Picker("Typeface", selection: $font) {
@@ -118,6 +136,18 @@ struct AppearancePopover: View {
         }
         .padding(18)
         .frame(width: 340)
+    }
+}
+
+private extension AppearancePopover {
+    func autoPicker(_ title: String, selection: Binding<ReaderTheme>, choices: [ReaderTheme]) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(choices) { choice in
+                Text(choice.title).tag(choice)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 }
 
