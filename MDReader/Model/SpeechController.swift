@@ -13,7 +13,12 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
 
     static let speeds: [Double] = [0.8, 1, 1.25, 1.5]
 
-    private(set) var state: State = .idle
+    /// Preference: keep the Mac and its display awake while reading aloud.
+    static let keepAwakeKey = "keepAwakeWhileReading"
+
+    private(set) var state: State = .idle {
+        didSet { updateWakeLock() }
+    }
 
     /// Speed multiplier; changing it restarts the current paragraph.
     var speed: Double = 1 {
@@ -36,6 +41,8 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     @ObservationIgnored private var resumePoint: (index: Int, text: String, location: Int)?
     @ObservationIgnored private var voice: AVSpeechSynthesisVoice?
     @ObservationIgnored private weak var preview: PreviewController?
+    /// Held while speaking so the Mac does not fall asleep mid-book.
+    @ObservationIgnored private var wakeLock: NSObjectProtocol?
 
     override init() {
         super.init()
@@ -43,6 +50,24 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     var isActive: Bool { state != .idle }
+
+    /// Holds the Mac awake while speaking, if the preference allows it, and
+    /// lets it sleep again when reading is paused or stopped. Call after
+    /// the preference changes.
+    func updateWakeLock() {
+        let defaults = UserDefaults.standard
+        let allowed = defaults.object(forKey: Self.keepAwakeKey) == nil || defaults.bool(forKey: Self.keepAwakeKey)
+        let wanted = allowed && state == .speaking
+        if wanted, wakeLock == nil {
+            wakeLock = ProcessInfo.processInfo.beginActivity(
+                options: [.idleSystemSleepDisabled, .idleDisplaySleepDisabled],
+                reason: "Reading the document aloud"
+            )
+        } else if !wanted, let lock = wakeLock {
+            ProcessInfo.processInfo.endActivity(lock)
+            wakeLock = nil
+        }
+    }
 
     /// Starts reading. Picks up at the word reading was stopped on while
     /// that paragraph is still on screen and unchanged; otherwise starts
@@ -75,14 +100,33 @@ final class SpeechController: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
+    /// Skips to the next sentence, moving on to the next paragraph after
+    /// the last one.
     func next() {
-        guard isActive else { return }
-        speak(at: index + 1)
+        guard isActive, blocks.indices.contains(index) else { return }
+        if let start = Sentences.start(after: wordLocation, in: blocks[index]) {
+            speak(at: index, from: start)
+        } else {
+            speak(at: index + 1)
+        }
     }
 
+    /// Goes back to the start of the sentence being read. Pressed again
+    /// before a new word is spoken, goes back one more sentence, into the
+    /// previous paragraph if need be.
     func previous() {
-        guard isActive else { return }
-        speak(at: max(0, index - 1))
+        guard isActive, blocks.indices.contains(index) else { return }
+        let text = blocks[index]
+        let current = Sentences.start(containing: wordLocation, in: text)
+        if wordLocation > current {
+            speak(at: index, from: current)
+        } else if let start = Sentences.start(before: current, in: text) {
+            speak(at: index, from: start)
+        } else if index > 0 {
+            speak(at: index - 1, from: Sentences.starts(in: blocks[index - 1]).last ?? 0)
+        } else {
+            speak(at: 0)
+        }
     }
 
     func stop() {

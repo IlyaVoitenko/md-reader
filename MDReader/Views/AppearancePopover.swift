@@ -7,6 +7,7 @@ struct AppearancePopover: View {
     @Binding var size: Double
     @Binding var usesGradientLine: Bool
     @Binding var usesGlassBackground: Bool
+    @Binding var keepsAwake: Bool
     /// Colors of the theme in use, for the line previews.
     let palette: Palette
 
@@ -92,6 +93,15 @@ struct AppearancePopover: View {
                     }
                 }
             }
+
+            Toggle(isOn: $keepsAwake) {
+                Text("Keep Mac awake while reading aloud")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
         }
         .padding(18)
         .frame(width: 340)

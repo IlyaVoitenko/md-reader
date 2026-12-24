@@ -8,7 +8,7 @@ A small native macOS app for reading and editing Markdown files. It opens `.md` 
 - **Book-like reading view**: serif type in a narrow column, heading levels hung in the margin, a reading-progress line along the top.
 - **Reading settings** (the `Aa` button): five themes (Paper, Sepia, Mist, Dusk, Night) or Auto to follow the system, serif, sans or mono type, text size, a solid or Liquid Glass page background, and a gradient or plain line under the word being read aloud.
 - **GitHub-flavored Markdown**: tables, task lists, strikethrough and fenced code blocks with basic syntax coloring. YAML front matter is hidden in the preview.
-- **Read aloud**: the system voice reads the document from where you are. The paragraph being read is marked and a thin line follows the current word; pause, skip by paragraph, change speed.
+- **Read aloud**: the system voice reads the document from where you are. The paragraph being read is marked and a thin line follows the current word; pause, step back or forward a sentence, change speed. The Mac stays awake while it reads; this can be turned off in the reading settings.
 - **Summarize**: a short summary made on-device with Apple Intelligence (macOS 26 or later, Apple Intelligence turned on).
 - **Sidebar**: the document's headings with the current section marked, or the other Markdown files in the same folder. Files open as tabs.
 - **Find** `⌘F` in the reading view and in the editor.
@@ -53,6 +53,7 @@ MDReader/
     ReaderStyle.swift         Themes, typefaces, text size
     ViewMode.swift            Read / Split / Edit
     SpeechController.swift    Read aloud
+    Sentences.swift           Sentence boundaries for stepping
     Summarizer.swift          Apple Intelligence summaries
   Views/
     ContentView.swift         Window layout and toolbar
@@ -89,6 +90,7 @@ MDReaderTests/Model/
   HTMLRendererTests.swift       HTML for each Markdown element, escaping, anchors
   ReaderStyleTests.swift        Themes, palettes, CSS variables
   SummarizerTests.swift         Splitting long text into parts
+  SentencesTests.swift          Sentence starts for stepping in read aloud
   MarkdownDocumentTests.swift   Text encodings, file types
   ViewModeTests.swift           Read, Split, Edit
 ```

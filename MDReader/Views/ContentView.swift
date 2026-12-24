@@ -12,6 +12,7 @@ struct ContentView: View {
     @AppStorage("readerTextSize") private var textSize = ReaderStyle.defaultSize
     @AppStorage("readerGradientLine") private var usesGradientLine = true
     @AppStorage("readerGlassBackground") private var usesGlassBackground = false
+    @AppStorage(SpeechController.keepAwakeKey) private var keepsAwake = true
 
     @State private var mode: ViewMode
     @State private var rendered = RenderedDocument()
@@ -58,6 +59,7 @@ struct ContentView: View {
         .tint(Color(hex: style.palette.accent))
         .background(WindowTabbing())
         .task(id: document.text) { await render() }
+        .onChange(of: keepsAwake) { speech.updateWakeLock() }
         .onChange(of: mode) { _, newValue in
             ViewMode.preferred = newValue
             if !newValue.showsPreview {
@@ -179,6 +181,7 @@ struct ContentView: View {
                     size: $textSize,
                     usesGradientLine: $usesGradientLine,
                     usesGlassBackground: $usesGlassBackground,
+                    keepsAwake: $keepsAwake,
                     palette: style.palette
                 )
             }
